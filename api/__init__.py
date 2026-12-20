@@ -1,0 +1,1 @@
+"""Mood Flicks FastAPI package."""

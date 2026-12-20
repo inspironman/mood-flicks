@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mood Flicks — AI &amp; Mood-Driven Movie Discovery</title>
+  <meta name="description" content="Discover movies matched to your mood, genre, and personal taste — powered by Groq AI and TMDb, with watched-movie filtering and streaming info.">
+  <meta name="theme-color" content="#232323">
+  <meta property="og:title" content="Mood Flicks — AI &amp; Mood-Driven Movie Discovery">
+  <meta property="og:description" content="Tell us your vibe or favorite film. Personalized AI movie picks, trailers, streaming platforms, and smart watched-movie filtering.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/main.css">
+</head>
+
+<body>
+  <div id="shell">
+    <header class="py-3">
+      <div class="container">
+        <!-- Logo, Global Quick Search, and Auth -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <h1 class="logo d-flex align-items-center gap-3 mb-0">
+            <a href="/" class="me-0">Mood Flicks</a>
+            <video
+              class="header-mascot-video"
+              autoplay
+              loop
+              muted
+              playsinline
+              poster="/static/images/Designer.png"
+              title="Mood Flicks Mascot"
+            >
+              <source src="/static/images/gemini_generated_video2.mp4" type="video/mp4">
+            </video>
+            <button
+              type="button"
+              id="logoMoodBtn"
+              class="logo-mood-btn"
+              title="Click to change mood!"
+              aria-label="Mood indicator"
+            >
+              <span id="logoMoodEmoji" class="logo-mood-emoji">😊</span>
+              <span id="logoMoodLabel" class="logo-mood-label">Happy</span>
+            </button>
+          </h1>
+
+          <!-- Global Quick Movie Search -->
+          <form action="/search" method="get" class="global-search-form position-relative" id="globalSearchForm">
+            <div class="global-search-box">
+              <i class="fas fa-magnifying-glass global-search-icon"></i>
+              <input
+                type="search"
+                name="q"
+                id="globalSearchInput"
+                class="global-search-input"
+                placeholder="Quick search any movie..."
+                autocomplete="off"
+                aria-label="Search any movie"
+              >
+            </div>
+            <div id="globalSearchSuggestions" class="autocomplete-list list-group d-none"></div>
+          </form>
+
+          <div class="auth-buttons" id="authButtons">
+            {% if username %}
+            <div class="d-flex align-items-center gap-2">
+              <a href="/library" class="btn btn-outline-warning btn-sm">
+                <i class="fas fa-layer-group me-1"></i>My Library
+              </a>
+              <span class="text-light mx-2">
+                <i class="fas fa-user-circle me-1"></i>{{ username }}
+              </span>
+              <form action="/auth/logout" method="post" class="m-0">
+                <button type="submit" class="btn btn-outline-light btn-sm">
+                  <i class="fas fa-sign-out-alt me-1"></i>Logout
+                </button>
+              </form>
+            </div>
+            {% else %}
+            <button class="btn btn-outline-light me-2" data-bs-toggle="modal" data-bs-target="#loginModal">
+              <i class="fas fa-sign-in-alt me-1"></i> Sign In
+            </button>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#registerModal">
+              <i class="fas fa-user-plus me-1"></i> Sign Up
+            </button>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Login Modal -->
+        <div class="modal fade" id="loginModal" tabindex="-1" aria-labelledby="loginModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="loginModalLabel">Welcome Back</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body px-4 pb-4">
+                <div id="loginError" class="alert alert-danger d-none" role="alert"></div>
+                <form id="loginForm">
+                  <div class="mb-3">
+                    <label for="login-username" class="form-label">Username or Email</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-user"></i></span>
+                      <input type="text" class="form-control" id="login-username" name="username" required autocomplete="username">
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="login-password" class="form-label">Password</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                      <input type="password" class="form-control" id="login-password" name="password" required autocomplete="current-password">
+                      <button class="btn btn-outline-secondary toggle-password" type="button" data-target="login-password" aria-label="Toggle password">
+                        <i class="fas fa-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary w-100 mt-2" id="loginSubmitBtn">Sign In</button>
+                  {% if oauth_providers.google or oauth_providers.yahoo or oauth_providers.apple %}
+                  <div class="auth-divider my-3"><span>or continue with</span></div>
+                  <div class="social-row">
+                    {% if oauth_providers.google %}
+                    <a href="/auth/oauth/google" class="btn-social-tile tile-google" title="Continue with Google">
+                      <i class="fab fa-google"></i>
+                      <span>Google</span>
+                    </a>
+                    {% endif %}
+                    {% if oauth_providers.yahoo %}
+                    <a href="/auth/oauth/yahoo" class="btn-social-tile tile-yahoo" title="Continue with Yahoo">
+                      <i class="fab fa-yahoo"></i>
+                      <span>Yahoo</span>
+                    </a>
+                    {% endif %}
+                    {% if oauth_providers.apple %}
+                    <a href="/auth/oauth/apple" class="btn-social-tile tile-apple" title="Continue with Apple">
+                      <i class="fab fa-apple"></i>
+                      <span>Apple</span>
+                    </a>
+                    {% endif %}
+                  </div>
+                  {% endif %}
+                  <p class="text-center mt-3 mb-0 small text-secondary">
+                    Don't have an account?
+                    <a href="#" class="text-warning" data-bs-toggle="modal" data-bs-target="#registerModal" data-bs-dismiss="modal">Sign Up</a>
+                  </p>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Register Modal -->
+        <div class="modal fade" id="registerModal" tabindex="-1" aria-labelledby="registerModalLabel" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+              <div class="modal-header border-bottom-0">
+                <h5 class="modal-title" id="registerModalLabel">Create Account</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body px-4 pb-4">
+                <div id="registerError" class="alert alert-danger d-none" role="alert"></div>
+                <form id="registerForm">
+                  <div class="mb-3">
+                    <label for="reg-username" class="form-label">Username</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-user"></i></span>
+                      <input type="text" class="form-control" id="reg-username" name="username" minlength="3" maxlength="30" required autocomplete="username">
+                    </div>
+                    <div class="form-text text-secondary">3-30 characters: letters, numbers, _ or -.</div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="reg-email" class="form-label">Email</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                      <input type="email" class="form-control" id="reg-email" name="email" required autocomplete="email">
+                    </div>
+                    <div class="form-text text-secondary">Use a real email address (temporary emails are blocked).</div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="reg-password" class="form-label">Password</label>
+                    <div class="input-group">
+                      <span class="input-group-text"><i class="fas fa-lock"></i></span>
+                      <input type="password" class="form-control" id="reg-password" name="password" minlength="8" required autocomplete="new-password">
+                      <button class="btn btn-outline-secondary toggle-password" type="button" data-target="reg-password" aria-label="Toggle password">
+                        <i class="fas fa-eye"></i>
+                      </button>
+                    </div>
+                    <div class="form-text text-secondary">At least 8 characters.</div>
+                  </div>
+                  <button type="submit" class="btn btn-primary w-100 mt-2" id="registerSubmitBtn">Create Account</button>
+                  {% if oauth_providers.google or oauth_providers.yahoo or oauth_providers.apple %}
+                  <div class="auth-divider my-3"><span>or sign up with</span></div>
+                  <div class="social-row">
+                    {% if oauth_providers.google %}
+                    <a href="/auth/oauth/google" class="btn-social-tile tile-google" title="Sign up with Google">
+                      <i class="fab fa-google"></i>
+                      <span>Google</span>
+                    </a>
+                    {% endif %}
+                    {% if oauth_providers.yahoo %}
+                    <a href="/auth/oauth/yahoo" class="btn-social-tile tile-yahoo" title="Sign up with Yahoo">
+                      <i class="fab fa-yahoo"></i>
+                      <span>Yahoo</span>
+                    </a>
+                    {% endif %}
+                    {% if oauth_providers.apple %}
+                    <a href="/auth/oauth/apple" class="btn-social-tile tile-apple" title="Sign up with Apple">
+                      <i class="fab fa-apple"></i>
+                      <span>Apple</span>
+                    </a>
+                    {% endif %}
+                  </div>
+                  {% endif %}
+                  <p class="text-center mt-3 mb-0 small text-secondary">
+                    Already have an account?
+                    <a href="#" class="text-warning" data-bs-toggle="modal" data-bs-target="#loginModal" data-bs-dismiss="modal">Sign In</a>
+                  </p>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Main Navigation -->
+        <nav class="navbar navbar-expand-lg navbar-dark nav-glass rounded-4 mb-3 px-3 py-2">
+          <div class="container-fluid justify-content-center">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+              <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+              <ul class="navbar-nav nav-fill-grid w-100">
+                <li class="nav-item">
+                  <a class="nav-link nav-pill" href="/"><i class="fas fa-house me-2"></i>Home</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link nav-pill" href="/for_you" onclick="if (IS_LOGGED_IN) showLoading('Curating your personal For You feed...')"><i class="fas fa-wand-magic-sparkles me-2"></i>For You</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link nav-pill" href="/top_rated"><i class="fas fa-star me-2"></i>Top Rated</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link nav-pill" href="/trending"><i class="fas fa-fire me-2"></i>Trending</a>
+                </li>
+                <li class="nav-item">
+                  <a class="nav-link nav-pill" href="/upcoming"><i class="fas fa-calendar-days me-2"></i>Upcoming</a>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    {% if error_message %}
+    <div class="container mt-3">
+      <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-triangle me-2"></i>{{ error_message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if not movies and recommendation_type not in ['library', 'for_you'] %}
+    <section class="main-page-container container text-center">
+      <div class="hero-header mb-4">
+        <h2 class="hero-title" id="heroTitle">What are we watching tonight?</h2>
+        <p class="hero-subtitle" id="heroSubtitle">Pick a vibe, a genre, or a movie you already love.</p>
+      </div>
+
+      <!-- Quick Interactive Movie Actions -->
+      <div class="row g-3 justify-content-center mb-5 hero-actions">
+        <div class="col-lg-3 col-sm-6">
+          <button type="button" onclick="openEntryModal('Similar Movies')" class="hero-action-card w-100 text-start h-100">
+            <div class="hero-action-icon icon-reel">
+              <i class="fas fa-compact-disc"></i>
+            </div>
+            <div>
+              <h5 class="mb-1">Similar Movies</h5>
+              <p class="mb-0 small text-secondary">Match any film you love</p>
+            </div>
+          </button>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+          <button type="button" onclick="openEntryModal('Genre-based')" class="hero-action-card w-100 text-start h-100">
+            <div class="hero-action-icon icon-masks">
+              <i class="fas fa-masks-theater"></i>
+            </div>
+            <div>
+              <h5 class="mb-1">Genre-based</h5>
+              <p class="mb-0 small text-secondary">AI picks by genre &amp; era</p>
+            </div>
+          </button>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+          <button type="button" onclick="openEntryModal('Mood-based')" class="hero-action-card w-100 text-start h-100">
+            <div class="hero-action-icon icon-heart">
+              <i class="fas fa-heart"></i>
+            </div>
+            <div>
+              <h5 class="mb-1">Mood-based</h5>
+              <p class="mb-0 small text-secondary">Matched to how you feel</p>
+            </div>
+          </button>
+        </div>
+        <div class="col-lg-3 col-sm-6">
+          <button type="button" onclick="triggerSurprise()" class="hero-action-card w-100 text-start h-100">
+            <div class="hero-action-icon icon-dice">
+              <i class="fas fa-dice"></i>
+            </div>
+            <div>
+              <h5 class="mb-1">Surprise Me</h5>
+              <p class="mb-0 small text-secondary">Instant unwatched gems</p>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Centered Hero Mascot (Video 1) -->
+      <div class="hero-centerpiece d-flex flex-column align-items-center">
+        <div class="mascot-card hero-mascot-center" id="mascotLeft" role="button" tabindex="0" title="Click to change emotion!">
+          <div class="emotion-bubble" id="mascotLeftBubble">
+            <span class="emotion-face">🍿</span>
+            <span class="emotion-text">Ooh, plot twist!</span>
+          </div>
+          <video
+            class="mascot-img mascot-video hero-video-main mascot-float-1"
+            autoplay
+            loop
+            muted
+            playsinline
+            poster="/static/images/background2-removebg-preview.png"
+          >
+            <source src="/static/images/gemini_generated_video.mp4" type="video/mp4">
+          </video>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <!-- Main Content -->
+    <main class="container py-4">
+      {% if recommendation_type == 'library' %}
+      <div class="library-header mb-4">
+        <div class="section-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+          <h2 class="mb-0">{{ section_title }}</h2>
+          <div class="quick-discover d-flex flex-wrap gap-2">
+            <button type="button" onclick="openEntryModal('Similar Movies')" class="btn btn-sm quick-btn">
+              <i class="fas fa-compact-disc me-1"></i>Similar Movies
+            </button>
+            <button type="button" onclick="openEntryModal('Genre-based')" class="btn btn-sm quick-btn">
+              <i class="fas fa-masks-theater me-1"></i>Genre-based
+            </button>
+            <button type="button" onclick="openEntryModal('Mood-based')" class="btn btn-sm quick-btn">
+              <i class="fas fa-heart me-1"></i>Mood-based
+            </button>
+            <button type="button" onclick="triggerSurprise()" class="btn btn-sm quick-btn">
+              <i class="fas fa-dice me-1"></i>Surprise Me
+            </button>
+          </div>
+        </div>
+        <div class="library-tabs d-flex flex-wrap gap-2">
+          <a href="/library?tab=wishlist" class="library-tab {{ 'active' if library_tab == 'wishlist' else '' }}">
+            <i class="fas fa-bookmark me-1"></i>Wishlist <span class="tab-count">{{ library_counts.get('wishlist', 0) }}</span>
+          </a>
+          <a href="/library?tab=watched" class="library-tab {{ 'active' if library_tab == 'watched' else '' }}">
+            <i class="fas fa-eye me-1"></i>Watched <span class="tab-count">{{ library_counts.get('watched', 0) }}</span>
+          </a>
+          <a href="/library?tab=liked" class="library-tab {{ 'active' if library_tab == 'liked' else '' }}">
+            <i class="fas fa-thumbs-up me-1"></i>Liked <span class="tab-count">{{ library_counts.get('liked', 0) }}</span>
+          </a>
+          <a href="/library?tab=disliked" class="library-tab {{ 'active' if library_tab == 'disliked' else '' }}">
+            <i class="fas fa-thumbs-down me-1"></i>Not Liked <span class="tab-count">{{ library_counts.get('disliked', 0) }}</span>
+          </a>
+        </div>
+      </div>
+      {% if not movies %}
+      <div class="empty-library text-center py-5">
+        <i class="fas fa-film fa-3x text-secondary mb-3"></i>
+        <p class="lead mb-2">Nothing in this list yet.</p>
+        <p class="text-secondary small">Hover over any movie card to mark it as Wishlist, Watched, Liked, or Not Liked.</p>
+      </div>
+      {% endif %}
+      {% endif %}
+
+      {% if recommendation_type == 'for_you' and not movies %}
+      <div class="empty-library text-center py-5">
+        <i class="fas fa-wand-magic-sparkles fa-3x text-warning mb-3"></i>
+        <h3 class="mb-2">{{ section_title }}</h3>
+        <p class="text-secondary mb-4">{{ section_subtitle }}</p>
+        {% if not username %}
+        <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#loginModal">
+          <i class="fas fa-sign-in-alt me-1"></i>Sign In
+        </button>
+        <button class="btn btn-outline-light" data-bs-toggle="modal" data-bs-target="#registerModal">
+          <i class="fas fa-user-plus me-1"></i>Create Account
+        </button>
+        {% endif %}
+      </div>
+      {% endif %}
+
+      {% if movies %}
+      <div class="movie-grid">
+        {% if recommendation_type != 'library' %}
+        <div class="section-header d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+          <div>
+            <h2 class="mb-1">{{ section_title }}</h2>
+            {% if section_subtitle %}
+            <p class="text-secondary small mb-0">{{ section_subtitle }}</p>
+            {% endif %}
+          </div>
+          <div class="quick-discover d-flex flex-wrap align-items-center gap-2">
+            {% if username and recommendation_type in ["top_rated", "trending", "upcoming"] %}
+            <label class="hide-watched-toggle" title="Hide movies you already watched or disliked">
+              <input type="checkbox" id="hideWatchedToggle" onchange="applyHideWatched()">
+              <span class="toggle-slider"></span>
+              <span class="toggle-label">Hide Watched</span>
+            </label>
+            {% endif %}
+            {% if recommendation_type == 'for_you' %}
+            <a href="/for_you" onclick="showLoading('Refreshing your For You picks...')" class="btn btn-sm btn-outline-warning rounded-pill px-3">
+              <i class="fas fa-rotate me-1"></i>Refresh Picks
+            </a>
+            {% endif %}
+            {% if recommendation_type == 'surprise' %}
+            <button type="button" onclick="triggerSurprise()" class="btn btn-sm btn-outline-warning rounded-pill px-3">
+              <i class="fas fa-dice me-1"></i>Roll Again
+            </button>
+            {% endif %}
+            <button type="button" onclick="openEntryModal('Similar Movies')" class="btn btn-sm quick-btn">
+              <i class="fas fa-compact-disc me-1"></i>Similar Movies
+            </button>
+            <button type="button" onclick="openEntryModal('Genre-based')" class="btn btn-sm quick-btn">
+              <i class="fas fa-masks-theater me-1"></i>Genre-based
+            </button>
+            <button type="button" onclick="openEntryModal('Mood-based')" class="btn btn-sm quick-btn">
+              <i class="fas fa-heart me-1"></i>Mood-based
+            </button>
+            {% if recommendation_type != 'surprise' %}
+            <button type="button" onclick="triggerSurprise()" class="btn btn-sm quick-btn">
+              <i class="fas fa-dice me-1"></i>Surprise Me
+            </button>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="row g-4 {{ 'justify-content-center' if movies|length < 4 else '' }}" id="movieGridRow">
+          {% for movie in movies %}
+          {% set st = interactions.get(movie.id, {}) %}
+          <div class="col-md-3 col-sm-6 movie-col" data-watched="{{ 'true' if (st.get('watched') or st.get('reaction') == 'disliked') else 'false' }}">
+            <div class="movie-card-container" data-card-movie-id="{{ movie.id }}">
+              <div class="movie-card">
+                <!-- Front of the card -->
+                <div class="movie-card-front">
+                  <div class="movie-image position-relative">
+                    {% if movie.poster_path %}
+                    <img src="{{ movie.poster_path }}" class="img-fluid rounded-top" alt="{{ movie.title }}">
+                    {% else %}
+                    <div class="no-poster d-flex flex-column align-items-center justify-content-center text-center px-3">
+                      <div class="no-poster-emblem mb-3"><i class="fas fa-clapperboard"></i></div>
+                      <h6 class="no-poster-title mb-1">{{ movie.title }}</h6>
+                      {% if movie.release_date %}<span class="no-poster-year">{{ movie.release_date[:4] }}</span>{% endif %}
+                    </div>
+                    {% endif %}
+                    <div class="status-badges" data-badges-for="{{ movie.id }}">
+                      {% if st.get('reaction') == 'liked' %}<span class="status-badge badge-liked"><i class="fas fa-thumbs-up"></i> Liked</span>{% endif %}
+                      {% if st.get('reaction') == 'disliked' %}<span class="status-badge badge-disliked"><i class="fas fa-thumbs-down"></i> Not Liked</span>{% endif %}
+                      {% if st.get('watched') and not st.get('reaction') %}<span class="status-badge badge-watched"><i class="fas fa-eye"></i> Watched</span>{% endif %}
+                      {% if st.get('in_wishlist') %}<span class="status-badge badge-wishlist"><i class="fas fa-bookmark"></i> Wishlist</span>{% endif %}
+                    </div>
+                    <div class="play-overlay">
+                      <span class="movie-title px-2 text-center">{{ movie.title }}</span>
+                    </div>
+                  </div>
+                  <div class="movie-info mt-2">
+                    <h5 class="movie-title text-truncate" title="{{ movie.title }}">
+                      {{ movie.title }}{% if movie.release_date %} ({{ movie.release_date[:4] }}){% endif %}
+                    </h5>
+                    <div class="rating">
+                      <p class="mb-0">RATING: {{ movie.vote_average }}/10</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Back of the card -->
+                <div class="movie-card-back">
+                  <div class="back-content p-2">
+                    <h5 class="movie-title mb-2">{{ movie.title }}</h5>
+                    <div
+                      class="movie-action-bar mb-2"
+                      data-movie-id="{{ movie.id }}"
+                      data-title="{{ movie.title }}"
+                      data-poster="{{ movie.poster_path or '' }}"
+                      data-rating="{{ movie.vote_average }}"
+                      data-release="{{ movie.release_date }}"
+                    >
+                      <button type="button" class="action-chip {{ 'active-wishlist' if st.get('in_wishlist') else '' }}" data-action="wishlist" onclick="interactMovie(this)" title="Add to Wishlist">
+                        <i class="fas fa-bookmark"></i><span>Wishlist</span>
+                      </button>
+                      <button type="button" class="action-chip {{ 'active-watched' if st.get('watched') else '' }}" data-action="watched" onclick="interactMovie(this)" title="Mark as Watched (hides from recommendations)">
+                        <i class="fas fa-eye"></i><span>Watched</span>
+                      </button>
+                      <button type="button" class="action-chip {{ 'active-liked' if st.get('reaction') == 'liked' else '' }}" data-action="liked" onclick="interactMovie(this)" title="Like (tunes future picks)">
+                        <i class="fas fa-thumbs-up"></i><span>Like</span>
+                      </button>
+                      <button type="button" class="action-chip {{ 'active-disliked' if st.get('reaction') == 'disliked' else '' }}" data-action="disliked" onclick="interactMovie(this)" title="Not Liked (hides from recommendations)">
+                        <i class="fas fa-thumbs-down"></i><span>Nope</span>
+                      </button>
+                    </div>
+                    <p><strong>Genre:</strong> {{ movie.genre | join(', ') if movie.genre else 'N/A' }}</p>
+                    <p><strong>Duration:</strong> {{ (movie.runtime ~ ' mins') if movie.runtime else 'N/A' }}</p>
+                    <p><strong>Director:</strong> {{ movie.director or 'N/A' }}</p>
+                    {% if movie.providers %}
+                    <div class="watch-providers mb-2">
+                      <span class="providers-label"><i class="fas fa-tv me-1"></i>Stream:</span>
+                      {% for p in movie.providers %}
+                      {% if movie.watch_link %}
+                      <a href="{{ movie.watch_link }}" target="_blank" rel="noopener noreferrer" class="provider-pill">{{ p }}</a>
+                      {% else %}
+                      <span class="provider-pill">{{ p }}</span>
+                      {% endif %}
+                      {% endfor %}
+                    </div>
+                    {% endif %}
+                    <p><strong>Overview:</strong> {{ movie.overview }}</p>
+                    {% if movie.trailer_link %}
+                    <a href="{{ movie.trailer_link }}" target="_blank" rel="noopener noreferrer" class="trailer-link">
+                      <i class="fab fa-youtube me-2"></i>Watch Trailer
+                    </a>
+                    {% elif movie.trailer_search_link %}
+                    <a href="{{ movie.trailer_search_link }}" target="_blank" rel="noopener noreferrer" class="trailer-link trailer-link-fallback">
+                      <i class="fab fa-youtube me-2"></i>Find Trailer
+                    </a>
+                    {% endif %}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        {% if recommendation_type in ["top_rated", "trending", "upcoming"] %}
+        <div class="text-center mt-4 mb-5">
+          <button id="loadMoreBtn" onclick="loadMore('{{ recommendation_type }}')" class="btn btn-primary">
+            Load More
+          </button>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </main>
+  </div>
+
+  <!-- Cinema Loading Overlay -->
+  <div id="loadingOverlay" class="loading-overlay d-none" role="status" aria-live="polite">
+    <div class="loading-card text-center">
+      <div class="loading-reel mb-3">
+        <i class="fas fa-compact-disc"></i>
+      </div>
+      <h5 class="mb-1 text-light" id="loadingText">Curating your picks...</h5>
+      <p class="small text-secondary mb-0">Matching trailers, ratings &amp; streaming platforms</p>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="moodToast" class="mood-toast" role="status" aria-live="polite"></div>
+
+  <!-- Recommendation Entry Modal -->
+  <div class="modal fade" id="entryModal" tabindex="-1" aria-labelledby="entryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-bottom-0">
+          <h5 class="modal-title" id="entryModalLabel"></h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <form id="entryModalForm" method="post">
+            <div id="dynamicField" class="mb-3 position-relative"></div>
+            <div id="quickChips" class="d-flex flex-wrap gap-2 mb-3 d-none"></div>
+            <div id="aiFilters" class="row g-2 mb-3 d-none">
+              <div class="col-6">
+                <label for="languageSelect" class="form-label small">Language</label>
+                <select class="form-select form-select-sm dark-select" id="languageSelect" name="language">
+                  <option value="Any" selected>Any Language</option>
+                  <option value="English">English</option>
+                  <option value="Hindi">Hindi</option>
+                  <option value="Korean">Korean</option>
+                  <option value="Japanese">Japanese</option>
+                  <option value="Spanish">Spanish</option>
+                  <option value="French">French</option>
+                  <option value="German">German</option>
+                  <option value="Italian">Italian</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label for="eraSelect" class="form-label small">Style / Era</label>
+                <select class="form-select form-select-sm dark-select" id="eraSelect" name="era">
+                  <option value="Any" selected>Mix of Gems &amp; Hits</option>
+                  <option value="hidden_gems">Hidden Gems</option>
+                  <option value="recent">Recent (2020+)</option>
+                  <option value="classics">Modern Classics (1995–2019)</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="number" class="form-label">Number of recommendations</label>
+              <input type="number" class="form-control" id="number" name="number" min="1" max="20" value="8" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Get Recommendations</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const IS_LOGGED_IN = {{ 'true' if username else 'false' }};
+    let searchTimer = null;
+    let globalSearchTimer = null;
+
+    function showLoading(message) {
+      const overlay = document.getElementById('loadingOverlay');
+      const text = document.getElementById('loadingText');
+      if (text && message) text.textContent = message;
+      if (overlay) overlay.classList.remove('d-none');
+    }
+
+    function hideLoading() {
+      const overlay = document.getElementById('loadingOverlay');
+      if (overlay) overlay.classList.add('d-none');
+    }
+
+    window.addEventListener('pageshow', hideLoading);
+
+    function currentTimeVibe() {
+      const now = new Date();
+      const hour = now.getHours();
+      const day = now.getDay();
+      if (day === 5 && hour >= 17) return 'Friday night thrill and fun';
+      if (day === 0 || day === 6) {
+        if (hour >= 5 && hour < 12) return 'cozy weekend morning';
+        if (hour >= 12 && hour < 17) return 'weekend afternoon adventure';
+        return 'weekend movie night';
+      }
+      if (hour >= 5 && hour < 12) return 'uplifting morning';
+      if (hour >= 12 && hour < 17) return 'smart afternoon break';
+      if (hour >= 17 && hour < 22) return 'evening crowd-pleaser';
+      return 'late-night mind-bender';
+    }
+
+    function triggerSurprise() {
+      const vibe = currentTimeVibe();
+      showLoading('Rolling unwatched surprise gems...');
+      window.location.href = `/surprise?vibe=${encodeURIComponent(vibe)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Toggle password visibility
+    document.querySelectorAll('.toggle-password').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.target);
+        const icon = btn.querySelector('i');
+        if (input.type === 'password') {
+          input.type = 'text';
+          icon.classList.replace('fa-eye', 'fa-eye-slash');
+        } else {
+          input.type = 'password';
+          icon.classList.replace('fa-eye-slash', 'fa-eye');
+        }
+      });
+    });
+
+    // Auth form submissions via JSON API
+    async function submitAuthForm(url, payload, errorBoxId, submitBtnId) {
+      const errorBox = document.getElementById(errorBoxId);
+      const btn = document.getElementById(submitBtnId);
+      errorBox.classList.add('d-none');
+      btn.disabled = true;
+
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          let msg = 'Something went wrong.';
+          if (typeof data.detail === 'string') {
+            msg = data.detail;
+          } else if (Array.isArray(data.detail) && data.detail.length > 0) {
+            msg = data.detail.map(e => e.msg.replace(/^Value error,\s*/i, '')).join(' ');
+          }
+          errorBox.textContent = msg;
+          errorBox.classList.remove('d-none');
+          return;
+        }
+        window.location.reload();
+      } catch (err) {
+        errorBox.textContent = 'Network error. Please try again.';
+        errorBox.classList.remove('d-none');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAuthForm(
+        '/auth/login',
+        {
+          username: document.getElementById('login-username').value,
+          password: document.getElementById('login-password').value,
+        },
+        'loginError',
+        'loginSubmitBtn'
+      );
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitAuthForm(
+        '/auth/register',
+        {
+          username: document.getElementById('reg-username').value,
+          email: document.getElementById('reg-email').value,
+          password: document.getElementById('reg-password').value,
+        },
+        'registerError',
+        'registerSubmitBtn'
+      );
+    });
+
+    // Recommendation Modal with live TMDb search autocomplete, quick chips & language/era filters
+    function openEntryModal(type) {
+      document.getElementById('entryModalLabel').textContent = type;
+      const form = document.getElementById('entryModalForm');
+      const dynamicField = document.getElementById('dynamicField');
+      const quickChips = document.getElementById('quickChips');
+      const aiFilters = document.getElementById('aiFilters');
+      dynamicField.innerHTML = '';
+      quickChips.innerHTML = '';
+      quickChips.classList.add('d-none');
+      aiFilters.classList.add('d-none');
+
+      function renderChips(items, targetInputId) {
+        quickChips.classList.remove('d-none');
+        items.forEach(label => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'btn btn-sm quick-chip';
+          chip.textContent = label;
+          chip.addEventListener('click', () => {
+            const input = document.getElementById(targetInputId);
+            if (input) input.value = label;
+          });
+          quickChips.appendChild(chip);
+        });
+      }
+
+      if (type === 'Similar Movies') {
+        form.action = '/content_based';
+        dynamicField.innerHTML = `
+          <label for="movieName" class="form-label">Movie Name</label>
+          <input type="text" class="form-control" id="movieName" name="movie" placeholder="Search any movie (e.g. Inception, Interstellar)" autocomplete="off" required>
+          <input type="hidden" id="selectedMovieId" name="movie_id" value="">
+          <div id="movieSuggestions" class="autocomplete-list list-group d-none"></div>
+        `;
+        setupMovieAutocomplete();
+      } else if (type === 'Genre-based') {
+        form.action = '/genre_based';
+        aiFilters.classList.remove('d-none');
+        dynamicField.innerHTML = `
+          <label for="genreName" class="form-label">Genre</label>
+          <input type="text" class="form-control" id="genreName" name="category" placeholder="e.g. Sci-Fi, Thriller, Comedy" required>
+        `;
+        renderChips(['Sci-Fi', 'Thriller', 'Mystery', 'Comedy', 'Drama', 'Animation'], 'genreName');
+      } else if (type === 'Mood-based') {
+        form.action = '/mood_based';
+        aiFilters.classList.remove('d-none');
+        dynamicField.innerHTML = `
+          <label for="moodType" class="form-label">How are you feeling?</label>
+          <input type="text" class="form-control" id="moodType" name="mood" placeholder="e.g. Cozy, Mind-blown, Nostalgic" required>
+        `;
+        renderChips(['Cozy', 'Mind-bending', 'Feel-good', 'Adrenaline', 'Nostalgic', 'Heartwarming'], 'moodType');
+      }
+      new bootstrap.Modal(document.getElementById('entryModal')).show();
+    }
+
+    function setupMovieAutocomplete() {
+      const input = document.getElementById('movieName');
+      const hiddenId = document.getElementById('selectedMovieId');
+      const list = document.getElementById('movieSuggestions');
+      if (!input || !list) return;
+
+      input.addEventListener('input', () => {
+        if (hiddenId) hiddenId.value = '';
+        clearTimeout(searchTimer);
+        const q = input.value.trim();
+        if (q.length < 2) {
+          list.classList.add('d-none');
+          list.innerHTML = '';
+          return;
+        }
+        searchTimer = setTimeout(async () => {
+          try {
+            const resp = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+            if (!resp.ok) return;
+            const data = await resp.json();
+            list.innerHTML = '';
+            if (!data.results || data.results.length === 0) {
+              list.classList.add('d-none');
+              return;
+            }
+            data.results.forEach(item => {
+              const btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'list-group-item list-group-item-action bg-dark text-light border-secondary d-flex justify-content-between align-items-center';
+              const year = item.release_date ? ` (${escapeHtml(item.release_date.slice(0, 4))})` : '';
+              const smartTag = item.smart_match ? `<span class="badge bg-warning text-dark ms-2" style="font-size:0.65rem;">Best Match</span>` : '';
+              btn.innerHTML = `<span>${escapeHtml(item.title)}${year}${smartTag}</span><small class="text-warning">${escapeHtml(item.vote_average)}/10</small>`;
+              btn.addEventListener('click', () => {
+                input.value = item.title;
+                if (hiddenId) hiddenId.value = String(item.id);
+                list.classList.add('d-none');
+              });
+              list.appendChild(btn);
+            });
+            list.classList.remove('d-none');
+          } catch (_) {
+            list.classList.add('d-none');
+          }
+        }, 250);
+      });
+    }
+
+    // Active nav highlight & expressive mood/mascot animations
+    document.addEventListener('DOMContentLoaded', () => {
+      // 0. Dynamic time- & day-aware hero greeting (uses visitor's local clock)
+      const heroTitle = document.getElementById('heroTitle');
+      const heroSubtitle = document.getElementById('heroSubtitle');
+      if (heroTitle && heroSubtitle) {
+        const now = new Date();
+        const hour = now.getHours();
+        const day = now.getDay(); // 0 = Sun, 5 = Fri, 6 = Sat
+        const isWeekend = day === 0 || day === 6;
+        const isFriday = day === 5;
+
+        let title = 'What are we watching tonight?';
+        let subtitle = 'Pick a vibe, a genre, or a movie you already love.';
+
+        if (isFriday && hour >= 17) {
+          title = "Happy Friday night! What's on screen?";
+          subtitle = 'Kick off the weekend with a thriller, comedy, or crowd-pleaser.';
+        } else if (isWeekend) {
+          if (hour >= 5 && hour < 12) {
+            title = 'Cozy weekend morning! Coffee & a movie?';
+            subtitle = 'Start the weekend slow with a feel-good or nostalgic pick.';
+          } else if (hour >= 12 && hour < 17) {
+            title = "Weekend matinee time! What's the vibe?";
+            subtitle = 'Great afternoon for an adventure, sci-fi, or hidden gem.';
+          } else {
+            title = 'Weekend movie night! What are we watching?';
+            subtitle = 'Grab the popcorn — pick a mood, genre, or similar film.';
+          }
+        } else {
+          if (hour >= 5 && hour < 12) {
+            title = "Good morning! Planning tonight's watchlist?";
+            subtitle = 'Bookmark a few gems now for later tonight.';
+          } else if (hour >= 12 && hour < 17) {
+            title = 'Afternoon break? Find your next favorite film.';
+            subtitle = 'Pick a vibe, a genre, or a movie you already love.';
+          } else if (hour >= 17 && hour < 22) {
+            title = 'What are we watching tonight?';
+            subtitle = 'Unwind with a mood-matched pick or a trending hit.';
+          } else {
+            title = 'Late-night screening?';
+            subtitle = 'Perfect hour for a mind-bender, mystery, or midnight classic.';
+          }
+        }
+        heroTitle.textContent = title;
+        heroSubtitle.textContent = subtitle;
+      }
+
+      const currentPath = window.location.pathname;
+      document.querySelectorAll('.nav-link').forEach(link => {
+        if (link.getAttribute('href') === currentPath) {
+          link.classList.add('active');
+        }
+      });
+
+      // 1. Mood Flicks header smile cycling through emotions
+      const logoMoods = [
+        { emoji: '😊', label: 'Happy' },
+        { emoji: '🤩', label: 'Thrilled' },
+        { emoji: '😍', label: 'Romantic' },
+        { emoji: '😱', label: 'Spooked' },
+        { emoji: '🤯', label: 'Mind-blown' },
+        { emoji: '😎', label: 'Chill' },
+        { emoji: '🥹', label: 'Emotional' },
+      ];
+      let logoMoodIdx = 0;
+      const logoBtn = document.getElementById('logoMoodBtn');
+      const logoEmoji = document.getElementById('logoMoodEmoji');
+      const logoLabel = document.getElementById('logoMoodLabel');
+
+      function cycleLogoMood() {
+        if (!logoEmoji || !logoLabel) return;
+        logoMoodIdx = (logoMoodIdx + 1) % logoMoods.length;
+        const next = logoMoods[logoMoodIdx];
+        logoEmoji.classList.remove('pop-in');
+        void logoEmoji.offsetWidth;
+        logoEmoji.textContent = next.emoji;
+        logoLabel.textContent = next.label;
+        logoEmoji.classList.add('pop-in');
+      }
+
+      if (logoBtn) {
+        logoBtn.addEventListener('click', cycleLogoMood);
+        setInterval(cycleLogoMood, 3000);
+      }
+
+      // 2. Hero mascot expressive emotions
+      const heroEmotions = [
+        { face: '🍿', text: 'Ooh, plot twist!' },
+        { face: '😂', text: 'Comedy gold!' },
+        { face: '😱', text: 'Did you see that?!' },
+        { face: '🤩', text: '10/10 cinema!' },
+        { face: '🥺', text: 'Not the ending!' },
+      ];
+
+      function setupMascot(cardId, bubbleId, emotions, intervalMs) {
+        const card = document.getElementById(cardId);
+        const bubble = document.getElementById(bubbleId);
+        if (!card || !bubble) return;
+        let idx = 0;
+
+        function nextEmotion(withJump = false) {
+          idx = (idx + 1) % emotions.length;
+          const item = emotions[idx];
+          bubble.querySelector('.emotion-face').textContent = item.face;
+          bubble.querySelector('.emotion-text').textContent = item.text;
+          bubble.classList.remove('bubble-pop');
+          void bubble.offsetWidth;
+          bubble.classList.add('bubble-pop');
+
+          if (withJump) {
+            card.classList.remove('mascot-react');
+            void card.offsetWidth;
+            card.classList.add('mascot-react');
+          }
+        }
+
+        card.addEventListener('click', () => nextEmotion(true));
+        card.addEventListener('mouseenter', () => nextEmotion(false));
+        setInterval(() => nextEmotion(false), intervalMs);
+      }
+
+      setupMascot('mascotLeft', 'mascotLeftBubble', heroEmotions, 4200);
+
+      // Mobile / touch tap-to-flip support for movie cards
+      document.addEventListener('click', (e) => {
+        if (e.target.closest('button, a')) return;
+        const container = e.target.closest('.movie-card-container');
+        if (container) {
+          container.classList.toggle('is-flipped');
+        }
+      });
+
+      // 3. Loading spinner on modal recommendation submit & global search submit
+      const entryForm = document.getElementById('entryModalForm');
+      if (entryForm) {
+        entryForm.addEventListener('submit', () => {
+          const modalEl = document.getElementById('entryModal');
+          const modalInst = bootstrap.Modal.getInstance(modalEl);
+          if (modalInst) modalInst.hide();
+          showLoading('Curating your movie picks...');
+        });
+      }
+
+      const globalForm = document.getElementById('globalSearchForm');
+      const globalInput = document.getElementById('globalSearchInput');
+      const globalList = document.getElementById('globalSearchSuggestions');
+      if (globalForm && globalInput && globalList) {
+        globalForm.addEventListener('submit', (e) => {
+          if (!globalInput.value.trim()) {
+            e.preventDefault();
+            return;
+          }
+          globalList.classList.add('d-none');
+          showLoading(`Searching for "${globalInput.value.trim()}"...`);
+        });
+
+        globalInput.addEventListener('input', () => {
+          clearTimeout(globalSearchTimer);
+          const q = globalInput.value.trim();
+          if (q.length < 2) {
+            globalList.classList.add('d-none');
+            globalList.innerHTML = '';
+            return;
+          }
+          globalSearchTimer = setTimeout(async () => {
+            try {
+              const resp = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+              if (!resp.ok) return;
+              const data = await resp.json();
+              globalList.innerHTML = '';
+              if (!data.results || data.results.length === 0) {
+                globalList.classList.add('d-none');
+                return;
+              }
+              data.results.forEach(item => {
+                const a = document.createElement('a');
+                a.href = `/search?q=${encodeURIComponent(item.title)}&exact_id=${Number(item.id)}`;
+                a.className = 'list-group-item list-group-item-action bg-dark text-light border-secondary d-flex justify-content-between align-items-center gap-2';
+                const year = item.release_date ? ` (${escapeHtml(item.release_date.slice(0, 4))})` : '';
+                const smartTag = item.smart_match ? `<span class="badge bg-warning text-dark ms-1" style="font-size:0.62rem;">Match</span>` : '';
+                const thumb = item.poster_path
+                  ? `<img src="${escapeHtml(item.poster_path)}" alt="" class="search-thumb rounded">`
+                  : `<span class="search-thumb-placeholder rounded"><i class="fas fa-film"></i></span>`;
+                a.innerHTML = `<div class="d-flex align-items-center gap-2 text-truncate">${thumb}<span class="text-truncate">${escapeHtml(item.title)}${year}</span>${smartTag}</div><small class="text-warning flex-shrink-0">${escapeHtml(item.vote_average)}/10</small>`;
+                a.addEventListener('click', () => showLoading(`Loading "${item.title}"...`));
+                globalList.appendChild(a);
+              });
+              globalList.classList.remove('d-none');
+            } catch (_) {
+              globalList.classList.add('d-none');
+            }
+          }, 240);
+        });
+
+        document.addEventListener('click', (e) => {
+          if (!globalForm.contains(e.target)) {
+            globalList.classList.add('d-none');
+          }
+        });
+      }
+    });
+
+    // Toast feedback helper
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('moodToast');
+      if (!toast || !message) return;
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+    }
+
+    // Build front-of-card badges HTML from interaction state
+    function renderBadgesHtml(st) {
+      if (!st) return '';
+      let html = '';
+      if (st.reaction === 'liked') html += '<span class="status-badge badge-liked"><i class="fas fa-thumbs-up"></i> Liked</span>';
+      if (st.reaction === 'disliked') html += '<span class="status-badge badge-disliked"><i class="fas fa-thumbs-down"></i> Not Liked</span>';
+      if (st.watched && !st.reaction) html += '<span class="status-badge badge-watched"><i class="fas fa-eye"></i> Watched</span>';
+      if (st.in_wishlist) html += '<span class="status-badge badge-wishlist"><i class="fas fa-bookmark"></i> Wishlist</span>';
+      return html;
+    }
+
+    // Unified Movie Interaction (Wishlist, Watched, Liked, Not Liked)
+    async function interactMovie(btn) {
+      if (!IS_LOGGED_IN) {
+        new bootstrap.Modal(document.getElementById('loginModal')).show();
+        return;
+      }
+      const bar = btn.closest('.movie-action-bar');
+      if (!bar) return;
+
+      const movieId = Number(bar.dataset.movieId);
+      const action = btn.dataset.action;
+
+      try {
+        const resp = await fetch('/api/movies/interact', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            movie_id: movieId,
+            title: bar.dataset.title,
+            action: action,
+            poster_path: bar.dataset.poster || null,
+            vote_average: Number(bar.dataset.rating) || null,
+            release_date: bar.dataset.release || null,
+          }),
+        });
+        if (!resp.ok) return;
+        const st = await resp.json();
+
+        bar.querySelector('[data-action="wishlist"]').classList.toggle('active-wishlist', !!st.in_wishlist);
+        bar.querySelector('[data-action="watched"]').classList.toggle('active-watched', !!st.watched);
+        bar.querySelector('[data-action="liked"]').classList.toggle('active-liked', st.reaction === 'liked');
+        bar.querySelector('[data-action="disliked"]').classList.toggle('active-disliked', st.reaction === 'disliked');
+
+        const badgeContainer = document.querySelector(`[data-badges-for="${movieId}"]`);
+        if (badgeContainer) {
+          badgeContainer.innerHTML = renderBadgesHtml(st);
+        }
+        const col = btn.closest('.movie-col');
+        if (col) {
+          col.dataset.watched = (st.watched || st.reaction === 'disliked') ? 'true' : 'false';
+          applyHideWatched();
+        }
+        showToast(st.message);
+      } catch (err) {
+        console.error('Interaction error:', err);
+      }
+    }
+
+    // Hide Watched toggle (persisted in localStorage)
+    function applyHideWatched() {
+      const toggle = document.getElementById('hideWatchedToggle');
+      if (!toggle) return;
+      const hide = toggle.checked;
+      localStorage.setItem('moodflicks_hide_watched', hide ? '1' : '0');
+      document.querySelectorAll('.movie-col').forEach(col => {
+        if (hide && col.dataset.watched === 'true') {
+          col.classList.add('d-none');
+        } else {
+          col.classList.remove('d-none');
+        }
+      });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const toggle = document.getElementById('hideWatchedToggle');
+      if (toggle && localStorage.getItem('moodflicks_hide_watched') === '1') {
+        toggle.checked = true;
+        applyHideWatched();
+      }
+    });
+
+    // Pagination for Top Rated / Trending / Upcoming
+    let currentPage = 1;
+    async function loadMore(routeType) {
+      const btn = document.getElementById('loadMoreBtn');
+      btn.disabled = true;
+      currentPage++;
+      try {
+        const resp = await fetch(`/${routeType}?page=${currentPage}`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        const data = await resp.json();
+        const interactionsMap = data.interactions || {};
+        const movieGrid = document.getElementById('movieGridRow');
+
+        if (data.movies && data.movies.length > 0) {
+          data.movies.forEach(movie => {
+            const col = document.createElement('div');
+            col.className = 'col-md-3 col-sm-6 movie-col';
+            const st = interactionsMap[movie.id] || interactionsMap[String(movie.id)] || {};
+            col.dataset.watched = (st.watched || st.reaction === 'disliked') ? 'true' : 'false';
+            const year = movie.release_date ? ` (${escapeHtml(movie.release_date.slice(0, 4))})` : '';
+            const safeTitle = escapeHtml(movie.title);
+            const safePoster = escapeHtml(movie.poster_path || '');
+            const safeDirector = escapeHtml(movie.director || 'N/A');
+            const safeOverview = escapeHtml(movie.overview || 'No overview available');
+            const safeGenres = movie.genre && movie.genre.length ? escapeHtml(movie.genre.join(', ')) : 'N/A';
+            const safeTrailer = movie.trailer_link && movie.trailer_link.startsWith('https://') ? escapeHtml(movie.trailer_link) : '';
+            const safeTrailerSearch = movie.trailer_search_link && movie.trailer_search_link.startsWith('https://')
+              ? escapeHtml(movie.trailer_search_link)
+              : `https://www.youtube.com/results?search_query=${encodeURIComponent((movie.title || '') + ' official trailer')}`;
+            const safeWatchLink = movie.watch_link && movie.watch_link.startsWith('https://') ? escapeHtml(movie.watch_link) : '';
+            let providersHtml = '';
+            if (Array.isArray(movie.providers) && movie.providers.length > 0) {
+              const pills = movie.providers.map(p => {
+                const sp = escapeHtml(p);
+                return safeWatchLink
+                  ? `<a href="${safeWatchLink}" target="_blank" rel="noopener noreferrer" class="provider-pill">${sp}</a>`
+                  : `<span class="provider-pill">${sp}</span>`;
+              }).join('');
+              providersHtml = `<div class="watch-providers mb-2"><span class="providers-label"><i class="fas fa-tv me-1"></i>Stream:</span>${pills}</div>`;
+            }
+            col.innerHTML = `
+              <div class="movie-card-container" data-card-movie-id="${Number(movie.id)}">
+                <div class="movie-card">
+                  <div class="movie-card-front">
+                    <div class="movie-image position-relative">
+                      ${safePoster
+                        ? `<img src="${safePoster}" class="img-fluid rounded-top" alt="${safeTitle}">`
+                        : `<div class="no-poster d-flex flex-column align-items-center justify-content-center text-center px-3"><div class="no-poster-emblem mb-3"><i class="fas fa-clapperboard"></i></div><h6 class="no-poster-title mb-1">${safeTitle}</h6>${year ? `<span class="no-poster-year">${year.replace(/[() ]/g, '')}</span>` : ''}</div>`
+                      }
+                      <div class="status-badges" data-badges-for="${Number(movie.id)}">${renderBadgesHtml(st)}</div>
+                      <div class="play-overlay">
+                        <span class="movie-title px-2 text-center">${safeTitle}</span>
+                      </div>
+                    </div>
+                    <div class="movie-info mt-2">
+                      <h5 class="movie-title text-truncate">${safeTitle}${year}</h5>
+                      <div class="rating"><p class="mb-0">RATING: ${escapeHtml(movie.vote_average)}/10</p></div>
+                    </div>
+                  </div>
+                  <div class="movie-card-back">
+                    <div class="back-content p-2">
+                      <h5 class="movie-title mb-2">${safeTitle}</h5>
+                      <div class="movie-action-bar mb-2"
+                        data-movie-id="${Number(movie.id)}" data-title="${safeTitle}"
+                        data-poster="${safePoster}" data-rating="${escapeHtml(movie.vote_average)}"
+                        data-release="${escapeHtml(movie.release_date || '')}">
+                        <button type="button" class="action-chip ${st.in_wishlist ? 'active-wishlist' : ''}" data-action="wishlist" onclick="interactMovie(this)">
+                          <i class="fas fa-bookmark"></i><span>Wishlist</span>
+                        </button>
+                        <button type="button" class="action-chip ${st.watched ? 'active-watched' : ''}" data-action="watched" onclick="interactMovie(this)">
+                          <i class="fas fa-eye"></i><span>Watched</span>
+                        </button>
+                        <button type="button" class="action-chip ${st.reaction === 'liked' ? 'active-liked' : ''}" data-action="liked" onclick="interactMovie(this)">
+                          <i class="fas fa-thumbs-up"></i><span>Like</span>
+                        </button>
+                        <button type="button" class="action-chip ${st.reaction === 'disliked' ? 'active-disliked' : ''}" data-action="disliked" onclick="interactMovie(this)">
+                          <i class="fas fa-thumbs-down"></i><span>Nope</span>
+                        </button>
+                      </div>
+                      <p><strong>Genre:</strong> ${safeGenres}</p>
+                      <p><strong>Duration:</strong> ${movie.runtime ? `${Number(movie.runtime)} mins` : 'N/A'}</p>
+                      <p><strong>Director:</strong> ${safeDirector}</p>
+                      ${providersHtml}
+                      <p><strong>Overview:</strong> ${safeOverview}</p>
+                      ${safeTrailer
+                        ? `<a href="${safeTrailer}" target="_blank" rel="noopener noreferrer" class="trailer-link"><i class="fab fa-youtube me-2"></i>Watch Trailer</a>`
+                        : `<a href="${safeTrailerSearch}" target="_blank" rel="noopener noreferrer" class="trailer-link trailer-link-fallback"><i class="fab fa-youtube me-2"></i>Find Trailer</a>`
+                      }
+                    </div>
+                  </div>
+                </div>
+              </div>
+            `;
+            movieGrid.appendChild(col);
+          });
+          applyHideWatched();
+        } else {
+          btn.style.display = 'none';
+        }
+      } catch (err) {
+        console.error('Error loading more movies:', err);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+
+</html>
