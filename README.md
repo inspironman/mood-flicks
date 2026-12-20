@@ -1,4 +1,6 @@
-# Mood Flicks
+# [Mood Flicks](https://mood-flicks-983013978111.europe-west8.run.app/)
+
+**Live app:** [Mood Flicks](https://mood-flicks-983013978111.europe-west8.run.app/)
 
 **Mood Flicks** is an AI- and mood-driven movie discovery web application built with **FastAPI**, **SQLite / SQLAlchemy**, **Groq AI**, and the **TMDb live catalog**.
 
